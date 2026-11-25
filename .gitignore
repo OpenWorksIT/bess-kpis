@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tools
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local copies of datasets (not redistributed here)
+data/
+Dataset.zip
+*.csv
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store

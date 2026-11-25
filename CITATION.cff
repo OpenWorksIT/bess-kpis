@@ -1,0 +1,59 @@
+cff-version: 1.2.0
+message: "If you use bess-kpis, please cite it as below. If you use the M5BAT data, please also cite the dataset and article listed under references."
+type: software
+title: "bess-kpis: independent loss attribution for battery energy storage"
+abstract: "Books every unit of lost value in a battery energy storage system to one stage of a loss waterfall (availability, capability, efficiency, execution) from meter, inverter, BMS and schedule data, and reproduces the published figures of the M5BAT field tests."
+version: 0.1.0
+date-released: 2026-11-25
+license: Apache-2.0
+repository-code: "https://github.com/OpenWorksIT/bess-kpis"
+url: "https://openworks.co.za/engineering/"
+authors:
+  - given-names: Tiaan
+    family-names: vd Merwe
+    affiliation: OpenWorks IT
+    email: tiaan@openworks.co.za
+keywords:
+  - battery energy storage
+  - BESS
+  - performance analysis
+  - round-trip efficiency
+  - availability
+  - loss attribution
+references:
+  - type: data
+    title: "Improving Real-World Execution of Optimized Trading Schedules for Large-Scale Battery Storage Systems through Data-Driven Component Parametrization: Dataset"
+    authors:
+      - family-names: Celi Cortés
+        given-names: Mauricio
+      - family-names: Koltermann
+        given-names: Lucas
+      - family-names: Nsir
+        given-names: Najet
+      - family-names: van Ouwerkerk
+        given-names: Jonas
+      - family-names: Sauer
+        given-names: Dirk Uwe
+    publisher:
+      name: RWTH Aachen University
+    year: 2025
+    doi: 10.18154/RWTH-2025-06555
+    license: CC-BY-4.0
+  - type: article
+    title: "Improving real-world execution of optimized trading schedules for large-scale battery storage systems through data-driven component parametrization"
+    authors:
+      - family-names: Celi Cortés
+        given-names: Mauricio
+      - family-names: Koltermann
+        given-names: Lucas
+      - family-names: Nsir
+        given-names: Najet
+      - family-names: van Ouwerkerk
+        given-names: Jonas
+      - family-names: Sauer
+        given-names: Dirk Uwe
+    journal: Applied Energy
+    volume: 407
+    start: "127340"
+    year: 2026
+    doi: 10.1016/j.apenergy.2025.127340

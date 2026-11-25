@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bess-kpis"
+version = "0.1.0"
+description = "Independent loss attribution for battery energy storage: availability, capability, efficiency and execution KPIs from meter, BMS and schedule data."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Tiaan vd Merwe", email = "tiaan@openworks.co.za" }]
+maintainers = [{ name = "OpenWorks IT", email = "tiaan@openworks.co.za" }]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "pandas>=2.0"]
+keywords = ["battery", "energy storage", "BESS", "performance", "KPI", "round-trip efficiency", "availability", "power plant"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.urls]
+Homepage = "https://github.com/OpenWorksIT/bess-kpis"
+Issues = "https://github.com/OpenWorksIT/bess-kpis/issues"
+Paper = "https://openworks.co.za/engineering/"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bess_kpis"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py310"
+extend-exclude = ["databricks"]
