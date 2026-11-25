@@ -156,3 +156,4 @@ The M5BAT data isn't included; it's published by RWTH Aachen under CC BY 4.0.
 Thanks to the M5BAT team at RWTH Aachen (ISEA, PGS and CARL) for publishing measurements together with the schedules behind them, which is rather rare and the reason this could be tested at all.
 
 Developed by Tiaan vd Merwe at [OpenWorks IT](https://openworks.co.za), with coding and research assistance from Claude (Anthropic). Every definition and number is checked by the tests above against published results.
+# bess-kpis
