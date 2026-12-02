@@ -2,6 +2,7 @@
 
 [![tests](https://github.com/OpenWorksIT/bess-kpis/actions/workflows/tests.yml/badge.svg)](https://github.com/OpenWorksIT/bess-kpis/actions/workflows/tests.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24740808.svg)](https://doi.org/10.5281/zenodo.24740808)
 
 **Independent loss attribution for battery energy storage.**
 
@@ -145,7 +146,7 @@ Issues and pull requests are welcome, particularly from anyone with a public dat
 
 ## Citing
 
-If you use bess-kpis, please cite it using [`CITATION.cff`](CITATION.cff) (GitHub's "Cite this repository" button). If you use the method, cite the paper ([doi:10.5281/zenodo.24544407](https://doi.org/10.5281/zenodo.24544407)) as well. If you use the M5BAT data, cite the dataset ([doi:10.18154/RWTH-2025-06555](https://doi.org/10.18154/RWTH-2025-06555)) and the article too.
+If you use bess-kpis, please cite it using [`CITATION.cff`](CITATION.cff) (GitHub's "Cite this repository" button). It's archived on Zenodo: [doi:10.5281/zenodo.24740808](https://doi.org/10.5281/zenodo.24740808) for all versions, or [doi:10.5281/zenodo.24740809](https://doi.org/10.5281/zenodo.24740809) for v0.1.0, the version the paper's figures come from. If you use the method, cite the paper ([doi:10.5281/zenodo.24544407](https://doi.org/10.5281/zenodo.24544407)) as well. If you use the M5BAT data, cite the dataset ([doi:10.18154/RWTH-2025-06555](https://doi.org/10.18154/RWTH-2025-06555)) and the article too.
 
 ## Licence
 
