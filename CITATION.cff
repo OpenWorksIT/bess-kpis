@@ -4,7 +4,7 @@ type: software
 title: "bess-kpis: independent loss attribution for battery energy storage"
 abstract: "Books every unit of lost value in a battery energy storage system to one stage of a loss waterfall (availability, capability, efficiency, execution) from meter, inverter, BMS and schedule data, and reproduces the published figures of the M5BAT field tests."
 version: 0.1.0
-date-released: 2026-11-25
+date-released: 2026-12-02
 license: Apache-2.0
 repository-code: "https://github.com/OpenWorksIT/bess-kpis"
 url: "https://openworks.co.za/engineering/"
@@ -21,6 +21,16 @@ keywords:
   - availability
   - loss attribution
 references:
+  - type: report
+    title: "Where BESS Performance Leaks: an independent loss-attribution framework for on-grid battery energy storage"
+    authors:
+      - given-names: Tiaan
+        family-names: vd Merwe
+        affiliation: OpenWorks IT
+    institution:
+      name: OpenWorks IT
+    year: 2026
+    doi: 10.5281/zenodo.24544407
   - type: data
     title: "Improving Real-World Execution of Optimized Trading Schedules for Large-Scale Battery Storage Systems through Data-Driven Component Parametrization: Dataset"
     authors:

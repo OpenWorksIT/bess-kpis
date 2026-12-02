@@ -1,0 +1,41 @@
+{
+  "title": "bess-kpis: independent loss attribution for battery energy storage",
+  "upload_type": "software",
+  "version": "0.1.0",
+  "description": "<p>Books every unit of lost value in a battery energy storage system to one stage of a loss waterfall (availability, capability, efficiency, execution) from meter, inverter, BMS and schedule data, and reproduces the published figures of the M5BAT field tests. Plain Python (NumPy and pandas), with a reference pipeline for Databricks.</p><p>Companion code to T. vd Merwe, <em>Where BESS Performance Leaks: an independent loss-attribution framework for on-grid battery energy storage</em>, OpenWorks IT, 2026.</p>",
+  "creators": [
+    {
+      "name": "vd Merwe, Tiaan",
+      "affiliation": "OpenWorks IT"
+    }
+  ],
+  "license": "apache-2.0",
+  "access_right": "open",
+  "language": "eng",
+  "keywords": [
+    "battery energy storage",
+    "BESS",
+    "performance analysis",
+    "round-trip efficiency",
+    "availability",
+    "loss attribution",
+    "M5BAT"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://doi.org/10.5281/zenodo.24544407",
+      "relation": "isSupplementTo",
+      "resource_type": "publication-preprint"
+    },
+    {
+      "identifier": "https://doi.org/10.18154/RWTH-2025-06555",
+      "relation": "references",
+      "resource_type": "dataset"
+    },
+    {
+      "identifier": "https://doi.org/10.1016/j.apenergy.2025.127340",
+      "relation": "references",
+      "resource_type": "publication-article"
+    }
+  ]
+}

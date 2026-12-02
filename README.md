@@ -137,13 +137,15 @@ M5BAT_DATA=path/to/Dataset.zip pytest tests/test_m5bat.py
 
 ## Status
 
-Version 0.1, early: the definitions are settled and tested, but the API may still change. The method is written up in *Where BESS performance leaks: an independent loss-attribution framework for battery storage* (in preparation; see [OpenWorks Engineering](https://openworks.co.za/engineering/)).
+Version 0.1, early: the definitions are settled and tested, but the API may still change. The method and the M5BAT results are written up in T. vd Merwe, *Where BESS Performance Leaks: an independent loss-attribution framework for on-grid battery energy storage*, OpenWorks IT, 2026, [doi:10.5281/zenodo.24544407](https://doi.org/10.5281/zenodo.24544407).
+
+One question is still open: why the measured power trails each new setpoint by 7 seconds in Test 1 and 12 in Test 2. It could be the controller or the data logger's clock, and the data can't tell them apart. The dataset's corresponding author has been asked; any answer will go into a later version.
 
 Issues and pull requests are welcome, particularly from anyone with a public dataset to test against.
 
 ## Citing
 
-If you use bess-kpis, please cite it using [`CITATION.cff`](CITATION.cff) (GitHub's "Cite this repository" button). If you use the M5BAT data, cite the dataset ([doi:10.18154/RWTH-2025-06555](https://doi.org/10.18154/RWTH-2025-06555)) and the article as well.
+If you use bess-kpis, please cite it using [`CITATION.cff`](CITATION.cff) (GitHub's "Cite this repository" button). If you use the method, cite the paper ([doi:10.5281/zenodo.24544407](https://doi.org/10.5281/zenodo.24544407)) as well. If you use the M5BAT data, cite the dataset ([doi:10.18154/RWTH-2025-06555](https://doi.org/10.18154/RWTH-2025-06555)) and the article too.
 
 ## Licence
 
@@ -156,4 +158,3 @@ The M5BAT data isn't included; it's published by RWTH Aachen under CC BY 4.0.
 Thanks to the M5BAT team at RWTH Aachen (ISEA, PGS and CARL) for publishing measurements together with the schedules behind them, which is rather rare and the reason this could be tested at all.
 
 Developed by Tiaan vd Merwe at [OpenWorks IT](https://openworks.co.za), with coding and research assistance from Claude (Anthropic). Every definition and number is checked by the tests above against published results.
-# bess-kpis
