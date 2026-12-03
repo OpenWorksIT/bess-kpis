@@ -14,7 +14,7 @@
 # MAGIC - `gold_energy_balance` and `gold_losses`: energy in and out at the grid point, the inverters and the batteries, and where the losses went.
 # MAGIC - `gold_unit_capacity`: usable energy per unit against nameplate and against what the optimiser assumed.
 # MAGIC - `gold_unit_availability`: whether any unit dropped out while the system was running.
-# MAGIC - `gold_response_delay`: how many seconds the measured power trails the schedule.
+# MAGIC - `gold_response_delay`: how many seconds the measurements' timestamps trail the schedule (a logging offset, see below).
 # MAGIC - `gold_reproduction`: our numbers against every figure the paper publishes, and whether they match.
 # MAGIC
 # MAGIC **How each stage is measured**
@@ -23,9 +23,9 @@
 # MAGIC   A schedule shortfall in a step where the battery went outside 10–80% charge is booked here: the paper's stress tests show the LMO units deliver full power only inside that window.
 # MAGIC - *Efficiency:* round-trip efficiency is measured over the longest stretch of each test that starts and ends at the same state of charge, so no stored energy is counted as a loss.
 # MAGIC   Comparing grid point, inverter AC and DC splits the losses between transformers and auxiliaries, inverters and batteries.
-# MAGIC - *Execution:* each step's measured grid-point energy against its scheduled energy. The measured power trails the schedule by several seconds at every change;
-# MAGIC   the energy that costs is booked separately as *response delay*, and any remaining shortfall as *other execution*. Whether the delay is the controller's response
-# MAGIC   or the data logger's clock can't be told from the data; on a market, energy delivered late counts as a deviation either way.
+# MAGIC - *Execution:* each step's measured grid-point energy against its scheduled energy. The measured power appears to trail the schedule by 7 s in Test 1 and 12 s in
+# MAGIC   Test 2. The dataset's corresponding author confirmed (3 December 2026) that this is an offset in the logging timestamps, not a delay in the battery's response,
+# MAGIC   so it is removed before anything is booked; what it would wrongly show as undelivered is reported under *data*, not as a loss.
 # MAGIC
 # MAGIC Run `01_m5bat_bronze` and `02_m5bat_silver` first. This notebook stops if any silver quality check failed.
 
@@ -48,6 +48,7 @@ DROPOUT_S = 60  # a unit idle this long while the system runs has dropped out
 DISCHARGE_MIN_KW = 50.0  # seconds used to measure usable energy
 NOMINAL_UNIT_KWH = 774.0  # nameplate per LMO unit, from the dataset's supplementary file
 MAX_DELAY_S = 30  # longest response delay to test, seconds
+OFFSET_IS_LOGGING = True  # the measured delay is the logger's clock, not the battery (confirmed by the dataset's corresponding author, 3 December 2026)
 SOC_GAP_THRESHOLD_PP = 5.0  # the paper's threshold for a schedule needing an update
 TEST_NAMES = {1: "Benchmark (Test 1)", 2: "Improved (Test 2)"}
 
@@ -295,19 +296,24 @@ best_delay = spark.table(table("gold_response_delay")).where("best").select("tes
 
 for r in best_delay.collect():
     at_zero = spark.table(table("gold_response_delay")).where((F.col("test_id") == r.test_id) & (F.col("delay_s") == 0)).first()
-    kpi(r.test_id, "execution", "response_delay", r.delay_s, "s",
-        f"measured power trails the schedule by this much; per-second error {at_zero.rmse_kw:.0f} kW RMS without the shift, {r.rmse_kw:.0f} kW with it")
-    kpi(r.test_id, "execution", "tracking_error_rms_delay_corrected", r.rmse_kw, "kW", "per-second error after removing the response delay")
-    kpi(r.test_id, "execution", "tracking_error_mean_abs_delay_corrected", r.mean_abs_error_kw, "kW", "per-second mean absolute error after removing the response delay")
+    errors = f"per-second error {at_zero.rmse_kw:.0f} kW RMS without the shift, {r.rmse_kw:.0f} kW with it"
+    if OFFSET_IS_LOGGING:
+        kpi(r.test_id, "data", "logging_offset", r.delay_s, "s",
+            f"the logger's timestamps run this far behind the schedule; removed before anything is booked, as it is the clock, not the battery; {errors}")
+    else:
+        kpi(r.test_id, "execution", "response_delay", r.delay_s, "s", f"measured power trails the schedule by this much; {errors}")
+    removed = "the logging offset" if OFFSET_IS_LOGGING else "the response delay"
+    kpi(r.test_id, "execution", "tracking_error_rms_delay_corrected", r.rmse_kw, "kW", f"per-second error after removing {removed}")
+    kpi(r.test_id, "execution", "tracking_error_mean_abs_delay_corrected", r.mean_abs_error_kw, "kW", f"per-second mean absolute error after removing {removed}")
 
 # COMMAND ----------
 
 # MAGIC %md
 # MAGIC ## Execution
-# MAGIC Each step's measured grid-point energy against its schedule, on the clock (as a market settles it) and with the response delay removed.
+# MAGIC Each step's measured grid-point energy against its schedule, with the logging offset removed (and, for comparison, on the clock as logged).
 # MAGIC A shortfall is energy scheduled in one direction but not delivered in it; over-delivery counts as deviation but not as shortfall.
-# MAGIC The clock shortfall splits into three parts that add up: **capability** (delay-corrected shortfall in steps outside 10–80% charge),
-# MAGIC **response delay** (what the delay alone costs) and **other execution** (delay-corrected shortfall everywhere else).
+# MAGIC The shortfall splits into two parts that add up: **capability** (shortfall in steps outside 10–80% charge) and **other execution** (shortfall everywhere else).
+# MAGIC What the offset alone would wrongly add, taking the timestamps as they are, is reported under **data**, not as a loss.
 
 # COMMAND ----------
 
@@ -383,15 +389,24 @@ for r in spark.table(table("gold_steps")).groupBy("test_id").agg(
      / F.sum(F.when(in_window & (F.col("direction") == "charge"), F.col("scheduled_kwh")))).alias("ratio_ch"),
 ).collect():
     kpi(r.test_id, "execution", "scheduled_throughput", r.throughput, "kWh", "scheduled energy in and out at the grid point")
-    kpi(r.test_id, "execution", "deviation_energy", r.deviation, "kWh", "sum over steps of |measured - scheduled| energy at the grid point, on the clock")
+    lg = OFFSET_IS_LOGGING
+    how = "with the logging offset removed" if lg else "on the clock"
+    kpi(r.test_id, "execution", "deviation_energy", r.deviation_corrected if lg else r.deviation, "kWh",
+        f"sum over steps of |measured - scheduled| energy at the grid point, {how}")
     kpi(r.test_id, "execution", "deviation_energy_delay_corrected", r.deviation_corrected, "kWh",
-        "the same with the response delay removed; this is the paper's 'unfulfilled energy' (total energy deviation per quarter-hour)")
-    kpi(r.test_id, "execution", "undelivered_energy", r.shortfall, "kWh", "scheduled energy not delivered in its quarter-hour, on the clock; the capability, response-delay and other parts add up to this")
+        f"the same with {removed} removed; this is the paper's 'unfulfilled energy' (total energy deviation per quarter-hour)")
+    undelivered = r.shortfall_corrected if lg else r.shortfall
+    parts = "the capability and other parts" if lg else "the capability, response-delay and other parts"
+    kpi(r.test_id, "execution", "undelivered_energy", undelivered, "kWh", f"scheduled energy not delivered in its quarter-hour, {how}; {parts} add up to this")
     kpi(r.test_id, "capability", "undelivered_energy_outside_full_power_window", r.short_cap, "kWh",
-        f"delay-corrected shortfall in steps where the battery went outside {SOC_LOW:.0f}-{SOC_HIGH:.0f}% charge ({r.steps_cap} steps)")
-    kpi(r.test_id, "execution", "undelivered_energy_response_delay", r.shortfall - r.shortfall_corrected, "kWh", "shortfall caused by the response delay alone")
-    kpi(r.test_id, "execution", "undelivered_energy_other", r.short_exec, "kWh", "delay-corrected shortfall in steps inside the full-power window")
-    kpi(r.test_id, "execution", "fulfilment_rate", 1 - r.shortfall / r.throughput, "share", "1 - undelivered energy / scheduled throughput, on the clock")
+        f"shortfall, {removed} removed, in steps where the battery went outside {SOC_LOW:.0f}-{SOC_HIGH:.0f}% charge ({r.steps_cap} steps)")
+    if lg:
+        kpi(r.test_id, "data", "undelivered_energy_apparent_from_offset", r.shortfall - r.shortfall_corrected, "kWh",
+            "what the logging offset would wrongly show as undelivered if the timestamps were taken as they are; not a loss")
+    else:
+        kpi(r.test_id, "execution", "undelivered_energy_response_delay", r.shortfall - r.shortfall_corrected, "kWh", "shortfall caused by the response delay alone")
+    kpi(r.test_id, "execution", "undelivered_energy_other", r.short_exec, "kWh", f"shortfall, {removed} removed, in steps inside the full-power window")
+    kpi(r.test_id, "execution", "fulfilment_rate", 1 - undelivered / r.throughput, "share", f"1 - undelivered energy / scheduled throughput, {how}")
     kpi(r.test_id, "execution", "delivery_ratio_discharge", r.ratio_dis, "share",
         f"delay-corrected measured / scheduled energy in discharge steps inside {SOC_LOW:.0f}-{SOC_HIGH:.0f}% charge")
     kpi(r.test_id, "execution", "delivery_ratio_charge", r.ratio_ch, "share", "the same for charge steps")
@@ -431,13 +446,12 @@ PAPER_TABLE = [
     ("Round-trip efficiency at the grid connection", "rte_grid_point", "share", "Efficiency"),
     ("Round-trip efficiency at DC (batteries)", "rte_dc", "share", "Efficiency"),
     ("Conversion share of total losses", "conversion_share_of_losses", "share", "Efficiency"),
-    ("Response delay", "response_delay", "s", "Execution"),
-    ("Undelivered energy from response delay", "undelivered_energy_response_delay", "kWh", "Execution"),
     ("Undelivered energy, other", "undelivered_energy_other", "kWh", "Execution"),
-    ("Undelivered energy, total (on the clock)", "undelivered_energy", "kWh", "Execution"),
-    ("Schedule fulfilment rate (on the clock)", "fulfilment_rate", "share", "Execution"),
-    ("Energy deviation on the clock", "deviation_energy", "kWh", "Execution"),
-    ("Energy deviation, delay removed (paper's 'unfulfilled')", "deviation_energy_delay_corrected", "kWh", "Execution"),
+    ("Undelivered energy, total", "undelivered_energy", "kWh", "Execution"),
+    ("Schedule fulfilment rate", "fulfilment_rate", "share", "Execution"),
+    ("Energy deviation (paper's 'unfulfilled')", "deviation_energy_delay_corrected", "kWh", "Execution"),
+    ("Logging offset (removed, not a loss)", "logging_offset", "s", "Data"),
+    ("Undelivered energy the offset would wrongly show", "undelivered_energy_apparent_from_offset", "kWh", "Data"),
     ("Hours until SOC gap exceeds 5 points", "hours_until_soc_gap_exceeds_threshold", "h", "Execution"),
     ("Largest planned-vs-measured SOC gap", "soc_gap_max", "pp_abs", "Execution"),
     ("SOC gap at end of test", "soc_gap_end", "pp", "Execution"),
@@ -453,7 +467,7 @@ for label, key, unit, stage in PAPER_TABLE:
 # MAGIC ## Reproduction check
 # MAGIC Every figure the paper publishes that this data can recompute, with the page it comes from. Efficiencies count as reproduced within 0.5 percentage points,
 # MAGIC times within one step, state-of-charge figures within 0.5 points and energies within 5%.
-# MAGIC The paper's "unfulfilled energy" is its "total energy deviation in the quarter-hour" (section 4.2); it matches this data only once the response delay is removed,
+# MAGIC The paper's "unfulfilled energy" is its "total energy deviation in the quarter-hour" (section 4.2); it matches this data only once the logging offset is removed,
 # MAGIC so it is compared with `deviation_energy_delay_corrected`.
 
 # COMMAND ----------
@@ -490,6 +504,6 @@ for test, key, theirs, ours, diff, unit, ok, where in repro:
     print(f"{'yes' if ok else 'NO ':<4} Test {test}  {key:<40} paper {fmt(theirs, unit):>10}  ours {fmt(ours, unit):>10}   ({where})")
 d1, d2 = values.get((1, "deviation_energy_delay_corrected")), values.get((2, "deviation_energy_delay_corrected"))
 if d1 and d2 is not None:
-    print(f"\nThe paper's 'unfulfilled energy' is the total energy deviation per quarter-hour with the response delay removed: "
+    print(f"\nThe paper's 'unfulfilled energy' is the total energy deviation per quarter-hour with the logging offset removed: "
           f"{d1:,.0f} -> {d2:,.0f} kWh, a {1 - d2 / d1:.1%} reduction (paper: 1,094 -> 238 kWh, 78.2%).")
 display(gold_kpis.orderBy("stage", "kpi", "test_id"))

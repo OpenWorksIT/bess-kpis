@@ -3,7 +3,7 @@ message: "If you use bess-kpis, please cite it as below. If you use the M5BAT da
 type: software
 title: "bess-kpis: independent loss attribution for battery energy storage"
 abstract: "Books every unit of lost value in a battery energy storage system to one stage of a loss waterfall (availability, capability, efficiency, execution) from meter, inverter, BMS and schedule data, and reproduces the published figures of the M5BAT field tests."
-version: 0.1.0
+version: 0.1.1
 doi: 10.5281/zenodo.24740808
 identifiers:
   - type: doi
@@ -12,7 +12,7 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24740809
     description: "Version 0.1.0, archived on Zenodo"
-date-released: 2026-12-02
+date-released: 2026-12-03
 license: Apache-2.0
 repository-code: "https://github.com/OpenWorksIT/bess-kpis"
 url: "https://openworks.co.za/engineering/"

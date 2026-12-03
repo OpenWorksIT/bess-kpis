@@ -50,11 +50,14 @@ M5BAT_LAYOUT = SiteLayout(
 )
 
 # 10-80% is the window in which the LMO units deliver full power (the article, section 3.4).
-M5BAT_THRESHOLDS = Thresholds(soc_low_pct=10.0, soc_high_pct=80.0, running_kw=1500.0)
+# The measured power appears to trail the schedule by 7 s in Test 1 and 12 s in Test 2. The dataset's
+# corresponding author confirmed (3 December 2026) that this is an offset in the logging timestamps, not a
+# delay in the battery's response, so it is removed before anything is booked.
+M5BAT_THRESHOLDS = Thresholds(soc_low_pct=10.0, soc_high_pct=80.0, running_kw=1500.0, offset_is_logging=True)
 
 # Figures published in the article that the dataset lets you recompute: (test, kpi, value, unit, where).
 # The article's "unfulfilled energy" is its total energy deviation per quarter-hour, which matches the
-# data once the response delay is removed, so it is compared with deviation_energy_delay_corrected.
+# data once the logging offset is removed, so it is compared with deviation_energy_delay_corrected.
 PAPER_FIGURES = [
     (1, "rte_dc", 0.9547, "share", "Section 3.5"),
     (2, "rte_grid_point", 0.8571, "share", "Fig. 16a"),

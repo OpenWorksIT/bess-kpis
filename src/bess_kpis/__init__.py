@@ -16,7 +16,7 @@ from .energy import energy_in_out, equivalent_full_cycles
 from .execution import DelayFit, SocGap, response_delay, schedule_deviation, soc_gap, step_end_values, step_energy
 from .waterfall import SiteLayout, Thresholds, WaterfallResult, waterfall
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "DelayFit",

@@ -13,7 +13,7 @@ When a grid battery earns less than it should, everyone involved has an explanat
 | **Availability** | Time a unit couldn't run | Units idle while the system runs, for longer than a switching blip |
 | **Capability** | Energy or power the available plant can't deliver | Usable energy per unit against nameplate and against what the optimiser assumed; shortfalls near empty or full |
 | **Efficiency** | Energy lost between charging and discharging | Round-trip efficiency at the grid meter, inverters and DC terminals, over a window that starts and ends at the same state of charge |
-| **Execution** | Energy scheduled but not delivered | Step-by-step against the schedule, with the controller's response delay measured and booked on its own |
+| **Execution** | Energy scheduled but not delivered | Step-by-step against the schedule, with the controller's response delay measured and booked on its own (or removed, when it's only the logger's clock) |
 
 Losses are booked in that order, so nothing is counted twice, and each stage points at whoever can fix it: the OEM, the controls, the optimiser or the operator. Every KPI is listed in [docs/kpis.md](docs/kpis.md).
 
@@ -68,11 +68,12 @@ thresholds = bk.Thresholds(soc_low_pct=5, soc_high_pct=95, running_kw=10_000, st
 result = bk.waterfall(measurements, schedule, layout, thresholds)
 ```
 
-Three things to get right:
+Four things to get right:
 
 - **Sign convention.** Power in kW, positive when the battery discharges and negative when it charges.
 - **Alignment.** `measurements` holds one row per sample from the start of the run, every `dt_s` seconds; `schedule` holds one row per step, in order. Align them by elapsed time from the start of the run, not by the schedule's own timestamps, which may describe the price period it was optimised on rather than when it ran. (M5BAT is exactly that case.)
 - **Thresholds.** `soc_low_pct` and `soc_high_pct` should be the window in which your battery delivers full power; `running_kw` a level comfortably above idle.
+- **Clocks.** The waterfall measures how far the measured power trails the schedule. If that's the battery responding late, it's an execution loss; if it's only the logger's timestamps, set `offset_is_logging=True` and it's removed before anything is booked. Ask whoever runs the logger; the data can't tell the two apart.
 
 The building blocks (`loss_breakdown`, `usable_energy`, `unit_availability`, `response_delay`, `schedule_deviation`, `soc_gap` and the rest) are public too, if you only need one of them.
 
@@ -90,13 +91,16 @@ Test 1 is the benchmark; Test 2 ran nine months later on the same hardware and p
 | Round-trip efficiency at the grid meter | 84.7% | 85.5% | Efficiency |
 | Round-trip efficiency at DC (batteries) | 95.8% | 96.6% | Efficiency |
 | Share of losses outside the batteries | 74.2% | 78.1% | Efficiency |
-| Response delay | 7 s | 12 s | Execution |
-| Undelivered energy from the response delay | 140 kWh | 405 kWh | Execution |
 | Undelivered energy, other | 35 kWh | 39 kWh | Execution |
-| Undelivered energy, total, on the clock | 1,024 kWh | 540 kWh | Execution |
+| Undelivered energy, total | 885 kWh | 135 kWh | Execution |
+| Schedule fulfilment | 97.8% | 99.6% | Execution |
 | Largest gap between planned and measured state of charge | 14.6 pp | 17.7 pp | Execution |
+| Logging offset, removed (not a loss) | 7 s | 12 s | Data |
+| Undelivered energy the offset would wrongly show | 140 kWh | 405 kWh | Data |
 
-Test 1's optimiser assumed each unit held more energy than it did, so the battery ran down to almost empty and couldn't deliver. Test 2 fixed that, and most of what it still missed comes from the measured power trailing each new setpoint by about 12 seconds. Whether that's the controller or the data logger's clock can't be told from the data, but on a market that settles every quarter-hour it counts either way.
+Test 1's optimiser assumed each unit held more energy than it did, so the battery ran down to almost empty and couldn't deliver. Test 2 fixed that: what it actually failed to deliver fell from 885 kWh to 135 kWh, under 1% of the energy it was scheduled to discharge.
+
+The measured power appears to trail each new setpoint by 7 seconds in Test 1 and 12 in Test 2. The dataset's corresponding author confirmed (3 December 2026) that this is an offset in the logging timestamps, not a delay in the battery's response, so the waterfall removes it before booking anything. Taken at face value, the timestamps would have shown 140 and 405 kWh as undelivered; those figures are reported under *data*, not as losses.
 
 ### Reproducing the published figures
 
@@ -117,7 +121,7 @@ The dataset accompanies M. Celi Cortés et al., [*Applied Energy* 407 (2026) 127
 | "Unfulfilled energy", Test 1 (4.2) | 1,094 kWh | 1,094 kWh |
 | "Unfulfilled energy", Test 2 (4.2) | 238 kWh | 229 kWh |
 
-The article's "unfulfilled energy" is the total energy deviation per quarter-hour; it matches the data once the response delay is removed, which is `deviation_energy_delay_corrected` here. These checks run as tests (below).
+The article's "unfulfilled energy" is the total energy deviation per quarter-hour; it matches the data once the logging offset is removed, which is `deviation_energy_delay_corrected` here. These checks run as tests (below).
 
 ## Databricks
 
@@ -140,7 +144,7 @@ M5BAT_DATA=path/to/Dataset.zip pytest tests/test_m5bat.py
 
 Version 0.1, early: the definitions are settled and tested, but the API may still change. The method and the M5BAT results are written up in T. vd Merwe, *Where BESS Performance Leaks: an independent loss-attribution framework for on-grid battery energy storage*, OpenWorks IT, 2026, [doi:10.5281/zenodo.24544407](https://doi.org/10.5281/zenodo.24544407).
 
-One question is still open: why the measured power trails each new setpoint by 7 seconds in Test 1 and 12 in Test 2. It could be the controller or the data logger's clock, and the data can't tell them apart. The dataset's corresponding author has been asked; any answer will go into a later version.
+Version 1.0 of the paper left one question open: why the measured power trails each new setpoint by 7 seconds in Test 1 and 12 in Test 2. The dataset's corresponding author has since confirmed it is a logging timestamp offset; from 0.1.1 the waterfall treats it as one, and the paper's next version will follow.
 
 Issues and pull requests are welcome, particularly from anyone with a public dataset to test against.
 

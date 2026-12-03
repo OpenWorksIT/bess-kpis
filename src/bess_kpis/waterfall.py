@@ -1,7 +1,8 @@
 """The loss waterfall: every KPI for one run, booked to one stage.
 
 Stages, in the order losses are booked: availability, capability, efficiency,
-execution. ``waterfall()`` takes one run's measurements and schedule (aligned
+execution. A fifth, data, holds what the measurements themselves get wrong, such
+as a logger whose clock runs behind; it is reported but never booked as a loss. ``waterfall()`` takes one run's measurements and schedule (aligned
 by elapsed time, see :mod:`bess_kpis.execution`) and returns every KPI with its
 stage, unit and a note on how it was measured.
 """
@@ -46,6 +47,7 @@ class Thresholds:
     dropout_s: float = 60.0  # a unit idle this long while the system runs has dropped out
     min_discharge_kw: float = 50.0  # samples used to measure usable energy
     max_delay_s: float = 30.0  # longest response delay to test
+    offset_is_logging: bool = False  # the measured delay is the logger's clock, not the battery: removed, and not booked as a loss
     soc_gap_threshold_pp: float = 5.0  # gap at which a schedule needs updating
     step_s: float = 900.0  # schedule step
     dt_s: float = 1.0  # measurement sample
@@ -174,21 +176,26 @@ def waterfall(
     scheduled_kw = s[layout.schedule_grid_kw].to_numpy(dtype=float)
     scheduled_kwh = scheduled_kw * t.step_s / 3600.0
     delay = response_delay(m[layout.grid_kw], scheduled_kw, step_s=t.step_s, dt_s=t.dt_s, max_delay_s=t.max_delay_s)
-    kpi(
-        "execution",
-        "response_delay",
-        delay.delay_s,
-        "s",
-        f"measured power trails the schedule by this much; per-sample error {delay.rmse_without_delay_kw:.0f} kW RMS without the shift, "
-        f"{delay.rmse_kw:.0f} kW with it",
-    )
-    kpi("execution", "tracking_error_rms_delay_corrected", delay.rmse_kw, "kW", "per-sample error after removing the response delay")
+    logging = t.offset_is_logging
+    errors = f"per-sample error {delay.rmse_without_delay_kw:.0f} kW RMS without the shift, {delay.rmse_kw:.0f} kW with it"
+    if logging:
+        kpi(
+            "data",
+            "logging_offset",
+            delay.delay_s,
+            "s",
+            f"the logger's timestamps run this far behind the schedule; removed before anything is booked, as it is the clock, not the battery; {errors}",
+        )
+    else:
+        kpi("execution", "response_delay", delay.delay_s, "s", f"measured power trails the schedule by this much; {errors}")
+    removed = "the logging offset" if logging else "the response delay"
+    kpi("execution", "tracking_error_rms_delay_corrected", delay.rmse_kw, "kW", f"per-sample error after removing {removed}")
     kpi(
         "execution",
         "tracking_error_mean_abs_delay_corrected",
         delay.mean_abs_error_kw,
         "kW",
-        "per-sample mean absolute error after removing the response delay",
+        f"per-sample mean absolute error after removing {removed}",
     )
 
     clock = schedule_deviation(scheduled_kwh, step_energy(m[layout.grid_kw], n, step_s=t.step_s, dt_s=t.dt_s))
@@ -225,8 +232,9 @@ def waterfall(
     )
 
     throughput = np.abs(scheduled_kwh).sum()
-    undelivered = steps["shortfall_kwh"].sum()
     corrected = steps["shortfall_delay_corrected_kwh"]
+    on_clock = steps["shortfall_kwh"].sum()
+    undelivered = corrected.sum() if logging else on_clock
     inside = ~steps["outside_full_power_window"]
     kpi(
         "capability",
@@ -239,31 +247,41 @@ def waterfall(
     kpi(
         "execution",
         "deviation_energy",
-        steps["deviation_kwh"].sum(),
+        steps["deviation_delay_corrected_kwh" if logging else "deviation_kwh"].sum(),
         "kWh",
-        "sum over steps of |measured - scheduled| energy, on the clock",
+        "sum over steps of |measured - scheduled| energy, " + ("with the logging offset removed" if logging else "on the clock"),
     )
     kpi(
         "execution",
         "deviation_energy_delay_corrected",
         steps["deviation_delay_corrected_kwh"].sum(),
         "kWh",
-        "the same with the response delay removed (for M5BAT, the paper's 'unfulfilled energy')",
+        f"the same with {removed} removed (for M5BAT, the paper's 'unfulfilled energy')",
     )
-    kpi(
-        "execution",
-        "undelivered_energy",
-        undelivered,
-        "kWh",
-        "scheduled energy not delivered in its step, on the clock; the capability, response-delay and other parts add up to this",
-    )
-    kpi(
-        "execution",
-        "undelivered_energy_response_delay",
-        undelivered - corrected.sum(),
-        "kWh",
-        "shortfall caused by the response delay alone",
-    )
+    if logging:
+        kpi(
+            "execution",
+            "undelivered_energy",
+            undelivered,
+            "kWh",
+            "scheduled energy not delivered in its step, with the logging offset removed; the capability and other parts add up to this",
+        )
+        kpi(
+            "data",
+            "undelivered_energy_apparent_from_offset",
+            on_clock - corrected.sum(),
+            "kWh",
+            "what the logging offset would wrongly show as undelivered if the timestamps were taken as they are; not a loss",
+        )
+    else:
+        kpi(
+            "execution",
+            "undelivered_energy",
+            undelivered,
+            "kWh",
+            "scheduled energy not delivered in its step, on the clock; the capability, response-delay and other parts add up to this",
+        )
+        kpi("execution", "undelivered_energy_response_delay", on_clock - corrected.sum(), "kWh", "shortfall caused by the response delay alone")
     kpi(
         "execution",
         "undelivered_energy_other",
@@ -272,7 +290,11 @@ def waterfall(
         "delay-corrected shortfall in steps inside the full-power window",
     )
     kpi(
-        "execution", "fulfilment_rate", 1 - undelivered / throughput, "share", "1 - undelivered energy / scheduled throughput, on the clock"
+        "execution",
+        "fulfilment_rate",
+        1 - undelivered / throughput,
+        "share",
+        "1 - undelivered energy / scheduled throughput, " + ("with the logging offset removed" if logging else "on the clock"),
     )
     for direction, name in (("discharge", "delivery_ratio_discharge"), ("charge", "delivery_ratio_charge")):
         use = inside & (steps["direction"] == direction)
@@ -281,7 +303,7 @@ def waterfall(
             name,
             steps.loc[use, "measured_kwh_delay_corrected"].sum() / steps.loc[use, "scheduled_kwh"].sum(),
             "share",
-            f"delay-corrected measured / scheduled energy in {direction} steps inside the full-power window",
+            f"measured / scheduled energy in {direction} steps inside the full-power window, {removed} removed",
         )
     kpi("execution", "soc_gap_max", gap.max_abs_pp, "pp", "largest gap between measured and planned state of charge at the end of a step")
     kpi("execution", "soc_gap_mean", gap.mean_abs_pp, "pp", "average gap between measured and planned state of charge")

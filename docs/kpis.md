@@ -43,16 +43,16 @@ Every KPI `waterfall()` returns, by stage, in the order losses are booked. Power
 
 | KPI | Unit | What it is |
 | --- | --- | --- |
-| `response_delay` | s | Measured power trails the schedule by this much |
-| `tracking_error_rms_delay_corrected` | kW | Per-sample error after removing the response delay |
-| `tracking_error_mean_abs_delay_corrected` | kW | Per-sample mean absolute error after removing the response delay |
+| `response_delay` | s | Measured power trails the schedule by this much (only when `offset_is_logging` is off) |
+| `tracking_error_rms_delay_corrected` | kW | Per-sample error after removing the response delay or logging offset |
+| `tracking_error_mean_abs_delay_corrected` | kW | Per-sample mean absolute error after removing the response delay or logging offset |
 | `scheduled_throughput` | kWh | Scheduled energy in and out at the grid meter |
-| `deviation_energy` | kWh | Sum over steps of the absolute difference between measured and scheduled energy, on the clock |
-| `deviation_energy_delay_corrected` | kWh | The same with the response delay removed (for M5BAT, the paper's 'unfulfilled energy') |
-| `undelivered_energy` | kWh | Scheduled energy not delivered in its step, on the clock; the capability, response-delay and other parts add up to this |
-| `undelivered_energy_response_delay` | kWh | Shortfall caused by the response delay alone |
+| `deviation_energy` | kWh | Sum over steps of the absolute difference between measured and scheduled energy, on the clock (with the offset removed when it's a logging offset) |
+| `deviation_energy_delay_corrected` | kWh | The same with the delay or offset removed (for M5BAT, the paper's 'unfulfilled energy') |
+| `undelivered_energy` | kWh | Scheduled energy not delivered in its step; the capability, response-delay (if any) and other parts add up to this |
+| `undelivered_energy_response_delay` | kWh | Shortfall caused by the response delay alone (only when `offset_is_logging` is off) |
 | `undelivered_energy_other` | kWh | Delay-corrected shortfall in steps inside the full-power window |
-| `fulfilment_rate` | share | 1 - undelivered energy / scheduled throughput, on the clock |
+| `fulfilment_rate` | share | 1 - undelivered energy / scheduled throughput |
 | `delivery_ratio_discharge` | share | Delay-corrected measured / scheduled energy in discharge steps inside the full-power window |
 | `delivery_ratio_charge` | share | Delay-corrected measured / scheduled energy in charge steps inside the full-power window |
 | `soc_gap_max` | pp | Largest gap between measured and planned state of charge at the end of a step |
@@ -61,6 +61,17 @@ Every KPI `waterfall()` returns, by stage, in the order losses are booked. Power
 | `soc_end` | % | Measured state of charge of the whole system at the end of the last step |
 | `hours_until_soc_gap_exceeds_threshold` | h | Time until measured and planned state of charge first differ by more than `soc_gap_threshold_pp` |
 
+## Data
+
+What the measurements themselves get wrong. Reported, never booked as a loss. Only with `offset_is_logging=True`.
+
+| KPI | Unit | What it is |
+| --- | --- | --- |
+| `logging_offset` | s | How far the logger's timestamps run behind the schedule; removed before anything is booked |
+| `undelivered_energy_apparent_from_offset` | kWh | What the offset would wrongly show as undelivered if the timestamps were taken as they are |
+
 ## Settings
 
 All thresholds live in `Thresholds`; the defaults suit M5BAT's LMO units. `soc_low_pct` and `soc_high_pct` should be the window in which your battery delivers full power, and `running_kw` a level well above idle for your site.
+
+`offset_is_logging` says whether the delay between the schedule and the measurements is the battery's or the logger's. Off (the default), it is the battery's: an execution loss, booked as `undelivered_energy_response_delay`. On, it is removed before anything is booked and reported under data. The data can't tell the two apart, so ask whoever runs the logger; for M5BAT, the dataset's corresponding author confirmed it is the logger's.

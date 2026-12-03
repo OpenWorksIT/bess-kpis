@@ -45,9 +45,13 @@ def test_reduction_in_deviation_matches_the_paper(results):
 @pytest.mark.parametrize("test_id", [1, 2])
 def test_undelivered_parts_add_up(results, test_id):
     r = results[test_id]
-    parts = (
-        r.value("undelivered_energy_outside_full_power_window")
-        + r.value("undelivered_energy_response_delay")
-        + r.value("undelivered_energy_other")
-    )
+    parts = r.value("undelivered_energy_outside_full_power_window") + r.value("undelivered_energy_other")
     assert parts == pytest.approx(r.value("undelivered_energy"))
+
+
+def test_the_logging_offset_is_not_a_loss(results):
+    # confirmed by the dataset's corresponding author, 3 December 2026
+    assert results[1].value("logging_offset") == 7 and results[2].value("logging_offset") == 12
+    assert results[1].value("undelivered_energy") == pytest.approx(885, abs=1)
+    assert results[2].value("undelivered_energy") == pytest.approx(135, abs=1)
+    assert results[2].value("undelivered_energy_apparent_from_offset") == pytest.approx(405, abs=1)
